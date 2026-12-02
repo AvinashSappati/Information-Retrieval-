@@ -1,0 +1,54 @@
+{
+  "project_name": "numerical-claim-fact-checker",
+  "seed": 42,
+  "paths": {
+    "local_root": ".",
+    "colab_drive_root": "/content/drive/MyDrive/FactChecker",
+    "local_data_dir": "English-20261201T173742Z-1-001/English",
+    "colab_data_dir": "/content/drive/MyDrive/FactChecker/data/English",
+    "files": {
+      "train_claims": "train_claims_quantemp.json",
+      "val_claims": "val_claims_quantemp.json",
+      "test_claims": "test_set_english_claim.json",
+      "test_gold": "english_test_gold_labels.json",
+      "train_claimonly": "claim_to_bm25_evidence_mapping/train_claimonly_evidence_question_mapping.json",
+      "val_claimonly": "claim_to_bm25_evidence_mapping/val_claimonly_evidence_question_mapping.json",
+      "train_decomp": "decomposed_questions_with_mapped_bm25_evidence/train_claimdecomp_evidence_question_mapping.json",
+      "val_decomp": "decomposed_questions_with_mapped_bm25_evidence/val_claimdecomp_evidence_question_mapping.json",
+      "test_decomp": "decomposed_questions_with_mapped_bm25_evidence/test_english_final_claim_question_mapping.json",
+      "val_bm25_100": "bm25_evidence/val_claim_only_evidence_final.json",
+      "corpus": "Evidence corpus/final_english_corpus.json",
+      "corpus_unified": "Evidence corpus/corpus_evidence_unified.json"
+    },
+    "artifacts": {
+      "bm25_index_dir": "cache/bm25_index",
+      "retrieval_dir": "cache/retrieval",
+      "rerank_dir": "cache/rerank",
+      "nli_dir": "cache/nli",
+      "features_dir": "cache/features",
+      "checkpoints_dir": "checkpoints",
+      "experiments_dir": "experiments",
+      "predictions_dir": "predictions"
+    }
+  },
+  "retrieval": {
+    "claim_top_k": 50,
+    "question_top_k": 25,
+    "rrf_k": 60,
+    "rerank_pool_size": 50,
+    "final_top_k": 5
+  },
+  "models": {
+    "cross_encoder": "cross-encoder/ms-marco-MiniLM-L-6-v2",
+    "nli": "MoritzLaurer/DeBERTa-v3-base-mnli-fever-anli",
+    "spacy": "en_core_web_sm"
+  },
+  "runtime": {
+    "fp16": true,
+    "rerank_batch_size": 64,
+    "nli_batch_size": 32,
+    "max_seq_length": 384,
+    "num_workers": 2
+  },
+  "labels": ["True", "False", "Conflicting"]
+}

@@ -1,0 +1,37 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+.venv/
+venv/
+env/
+.pytest_cache/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Raw datasets & large caches (kept locally / in Drive, never committed)
+English-20261201T173742Z-1-001/
+data/raw/
+data/processed/
+cache/
+checkpoints/
+bm25_index/
+*.pkl
+*.joblib
+*.npy
+*.npz
+*.pt
+*.pth
+*.bin
+*.safetensors
+*.json.gz
+*.parquet
+
+# Logs & OS
+*.log
+.DS_Store
+Thumbs.db
+.vscode/

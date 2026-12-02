@@ -1,1 +1,15 @@
-"""Classification modules (claim-only fallback, XGBoost/tabular models, threshold tuning)."""
+from .baseline import (
+    extract_bm25_baseline_features,
+    extract_claim_only_numeric_features,
+    predict_claim_only_fallback,
+    train_bm25_xgb_baseline,
+    train_claim_only_baseline,
+)
+
+__all__ = [
+    "extract_claim_only_numeric_features",
+    "extract_bm25_baseline_features",
+    "train_claim_only_baseline",
+    "predict_claim_only_fallback",
+    "train_bm25_xgb_baseline",
+]

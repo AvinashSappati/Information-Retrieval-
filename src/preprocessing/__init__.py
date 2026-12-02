@@ -1,3 +1,4 @@
+from .claim_parser import extract_claim_signals, extract_ranges, extract_years, parse_numbers
 from .data_loader import (
     VALID_LABELS,
     attach_questions_and_metadata,
@@ -20,4 +21,8 @@ __all__ = [
     "attach_questions_and_metadata",
     "load_corpus",
     "inspect_all_splits",
+    "parse_numbers",
+    "extract_years",
+    "extract_ranges",
+    "extract_claim_signals",
 ]

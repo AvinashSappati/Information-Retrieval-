@@ -16,8 +16,15 @@ def load_cross_encoder(model_name: str, use_fp16: bool = True) -> Tuple[Any, Any
     from transformers import AutoModelForSequenceClassification, AutoTokenizer
 
     device = "cuda" if torch.cuda.is_available() else "cpu"
-    tokenizer = AutoTokenizer.from_pretrained(model_name)
-    model = AutoModelForSequenceClassification.from_pretrained(model_name)
+    try:
+        tokenizer = AutoTokenizer.from_pretrained(model_name)
+        model = AutoModelForSequenceClassification.from_pretrained(model_name)
+    except Exception as exc:
+        print(f"[Reranker] Cache/safetensors load failed ({exc}); retrying with force_download=True, use_safetensors=False...")
+        tokenizer = AutoTokenizer.from_pretrained(model_name, force_download=True)
+        model = AutoModelForSequenceClassification.from_pretrained(
+            model_name, force_download=True, use_safetensors=False
+        )
     model.eval()
     model.to(device)
     if device == "cuda" and use_fp16:

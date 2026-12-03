@@ -133,7 +133,10 @@ def run_nli_for_split(
     limit_claims: int | None = None,
 ) -> List[Dict[str, Any]]:
     """Run cached GPU NLI verification across top-K passages per claim."""
-    assert len(claims) == len(retrieval_rows)
+    assert len(claims) == len(retrieval_rows), (
+        f"[{split}] Length mismatch: len(claims)={len(claims)} vs len(retrieval_rows)={len(retrieval_rows)}. "
+        "Ensure reranking/retrieval completed all claims for this split."
+    )
 
     k = int(top_k or cfg["retrieval"].get("final_top_k", 5))
     bs = int(batch_size or cfg["runtime"].get("nli_batch_size", 32))

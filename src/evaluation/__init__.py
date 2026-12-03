@@ -6,6 +6,11 @@ from .metrics import (
     is_silver_relevant,
 )
 from .prediction_io import save_predictions_csv, validate_predictions_csv
+from .significance import (
+    audit_codebase_for_leakage,
+    mcnemar_test,
+    paired_bootstrap_macro_f1,
+)
 
 __all__ = [
     "EXPERIMENT_COLUMNS",
@@ -17,4 +22,7 @@ __all__ = [
     "is_silver_relevant",
     "save_predictions_csv",
     "validate_predictions_csv",
+    "paired_bootstrap_macro_f1",
+    "mcnemar_test",
+    "audit_codebase_for_leakage",
 ]

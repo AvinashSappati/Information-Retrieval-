@@ -89,29 +89,42 @@ NUMERICAL & TEMPORAL    NLI VERIFICATION        FINE-TUNED DEBERTA-V3
 
 ## 4. Results & Ablation Study
 
-### Retrieval Evaluation Note
-The dataset provides no human-annotated passage-level gold `qrels`. On `val` only (never exposed to models), retrieval `MRR@1`, `MRR@5`, and `Recall@5` are computed against an offline silver-relevance proxy (`shared 5-gram` or `>= 12 non-claim content tokens` overlap with the claim's reference article).
+### Retrieval Evaluation Note & Anti-Leakage Audit
+* **Why Test MRR@1 and MRR@5 are N/A:** Neither `test_set_english_claim.json` (`claim` only) nor `english_test_gold_labels.json` (`claim`, `label` only) contains passage-level relevance judgments (`qrels`) or a reference `doc` article. Per the assignment rule *"Do not invent relevance labels"*, Test MRR@1 and MRR@5 cannot be computed and are reported as `N/A`.
+* **Dev Retrieval Proxy (`val` only):** Because no gold `qrels` exist on `val` either, `MRR@1`, `MRR@5`, and `Recall@5` are measured offline using a silver overlap proxy (`shared 5-gram` or `>= 12 non-claim content tokens` vs. the `val` reference `doc`).
+* **Anti-Leakage Audit (`scripts/run_audit_and_significance.py`):** Automated codebase inspection confirms `strip_forbidden_doc=True` is enforced across all `src/`, `scripts/`, and `notebooks/` data loaders (`src/preprocessing/data_loader.py` & `validation.py`), `doc` is **never** passed to BM25, Cross-Encoder, NLI, numerical features, or classifiers, and `doc` is read strictly offline inside `src/evaluation/metrics.py` for `val` retrieval logging only. Moreover, using Cross-Encoder reranked passages (`EXP-05` retrieval) is independently validated by downstream validation Macro-F1 gains (`EXP-08 = 0.5378`, `EXP-10 = 0.5859` vs. `EXP-02 = 0.5198`).
 
-### Validation Ablation Table (`val_claims_quantemp.json`, 3,084 claims)
-| Exp ID | Architecture / Change | MRR@1 | MRR@5 | Accuracy | True F1 | False F1 | Conflicting F1 | Macro-F1 |
-|---|---|---:|---:|---:|---:|---:|---:|---:|
-| **EXP-01** | Claim-only TF-IDF + numeric counts + Balanced LogReg (fallback) | — | — | 0.6044 | 0.4314 | 0.7513 | 0.4099 | 0.5309 |
-| **EXP-02** | Claim BM25 (top-5) + pair TF-IDF + overlap + XGBoost | 0.2399 | 0.3169 | 0.5898 | 0.4087 | 0.7434 | 0.4073 | 0.5198 |
-| **EXP-03** | Question BM25 (RRF over sub-questions) + XGBoost | 0.1952 | 0.2727 | 0.5824 | 0.4189 | 0.7443 | 0.3603 | 0.5078 |
-| **EXP-04** | Hybrid BM25 (Claim + Question RRF) + XGBoost | 0.2088 | 0.2903 | 0.5875 | 0.4063 | 0.7490 | 0.3828 | 0.5127 |
-| **EXP-05** | Hybrid BM25 (RRF) + Cross-Encoder Reranker (`MiniLM-L-6-v2`) + XGBoost | **0.3174** | **0.4070** | 0.5850 | 0.4073 | 0.7457 | 0.3878 | 0.5136 |
-| **EXP-06** | + Numerical/Temporal Reasoning (28 features) + separate OOF text | 0.3174 | 0.4070 | 0.5973 | 0.4219 | 0.7579 | 0.3952 | 0.5250 |
-| **EXP-07** | + Zero-shot DeBERTa NLI (without numerical features) | 0.3174 | 0.4070 | 0.6041 | 0.4227 | 0.7614 | 0.4040 | 0.5294 |
-| **EXP-08** | Complete Tabular Stack (Retrieval + Numerical + NLI + XGBoost + OOF tuning) | 0.3174 | 0.4070 | 0.6174 | 0.4209 | 0.7728 | 0.4196 | 0.5378 |
-| **EXP-09** | Fine-tuned `DeBERTa-v3-base-mnli-fever-anli` over top-5 reranked snippets | 0.3174 | 0.4070 | 0.6404 | **0.5295** | 0.7874 | 0.4014 | 0.5728 |
-| **EXP-10** | **Final Ensemble (0.5 DeBERTa + 0.5 EXP-08 XGBoost, mult `[0.9, 1.0, 1.0]`)** | **0.3174** | **0.4070** | **0.6573** | 0.5025 | **0.8002** | **0.4550** | **0.5859** |
+### Validation & Test Results (`val` = 3,084 claims, `test` = 3,656 claims)
+| Exp ID | Architecture / Change | Val MRR@1 | Val MRR@5 | Test MRR@1 | Test MRR@5 | Accuracy | True F1 | False F1 | Conflicting F1 | Macro-F1 |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| **EXP-01** | Claim-only TF-IDF + numeric counts + Balanced LogReg (fallback) | — | — | — | — | 0.6044 | 0.4314 | 0.7513 | 0.4099 | 0.5309 |
+| **EXP-02** | Claim BM25 (top-5) + pair TF-IDF + overlap + XGBoost | 0.2399 | 0.3169 | N/A | N/A | 0.5898 | 0.4087 | 0.7434 | 0.4073 | 0.5198 |
+| **EXP-03** | Question BM25 (RRF over sub-questions) + XGBoost | 0.1952 | 0.2727 | N/A | N/A | 0.5824 | 0.4189 | 0.7443 | 0.3603 | 0.5078 |
+| **EXP-04** | Hybrid BM25 (Claim + Question RRF) + XGBoost | 0.2088 | 0.2903 | N/A | N/A | 0.5875 | 0.4063 | 0.7490 | 0.3828 | 0.5127 |
+| **EXP-05** | Hybrid BM25 (RRF) + Cross-Encoder Reranker (`MiniLM-L-6-v2`) + XGBoost | **0.3174** | **0.4070** | N/A | N/A | 0.5850 | 0.4073 | 0.7457 | 0.3878 | 0.5136 |
+| **EXP-06** | + Numerical/Temporal Reasoning (28 feat) + separate claim/pair OOF TF-IDF | 0.3174 | 0.4070 | N/A | N/A | 0.5973 | 0.4219 | 0.7579 | 0.3952 | 0.5250 |
+| **EXP-07** | + Zero-shot DeBERTa NLI (without numerical features, same stack as EXP-06) | 0.3174 | 0.4070 | N/A | N/A | 0.6041 | 0.4227 | 0.7614 | 0.4040 | 0.5294 |
+| **EXP-08** | Complete Tabular Stack (Retrieval + Numerical + NLI + XGBoost + OOF tuning) | 0.3174 | 0.4070 | N/A | N/A | 0.6174 | 0.4209 | 0.7728 | 0.4196 | 0.5378 |
+| **EXP-09** | Fine-tuned `DeBERTa-v3-base-mnli-fever-anli` over top-5 reranked snippets | 0.3174 | 0.4070 | N/A | N/A | 0.6404 | **0.5295** | 0.7874 | 0.4014 | 0.5728 |
+| **EXP-10** | **Final Ensemble (0.5 DeBERTa + 0.5 EXP-08 XGBoost, mult `[0.9, 1.0, 1.0]`) [Val]** | **0.3174** | **0.4070** | N/A | N/A | **0.6573** | 0.5025 | **0.8002** | **0.4550** | **0.5859** |
+| **TEST** | **Frozen EXP-10 Ensemble Evaluated Once on Blind Test (`evaluate_t3.py`)** | — | — | **N/A** | **N/A** | **0.6649** | **0.5132** | **0.7921** | **0.3656** | **0.5570** |
 
-### Final Blind Test Results (`test_set_english_claim.json`, 3,656 claims via `evaluate_t3.py`)
-* **Test Macro-F1:** **`0.5570`** (Accuracy: **`0.6649`**)
-* **Per-Class Test Scores:**
-  * `True` (717): Precision `0.5428`, Recall `0.4868`, **F1 = `0.5132`**
-  * `False` (2,275): Precision `0.7737`, Recall `0.8114`, **F1 = `0.7921`**
-  * `Conflicting` (664): Precision `0.3764`, Recall `0.3554`, **F1 = `0.3656`**
+### Ablation Isolation & Experimental Limitations
+1. **Clean single-factor ablations:**
+   * *Retrieval (`EXP-02` $\rightarrow$ `EXP-03` $\rightarrow$ `EXP-04` $\rightarrow$ `EXP-05`):* Same classifier pipeline, isolating retrieval strategy; Cross-Encoder reranking yields `+0.0775` Val MRR@1 and `+0.0901` Val MRR@5 over Claim BM25.
+   * *Numerical reasoning (`EXP-07` $\rightarrow$ `EXP-08` raw):* Both use `src/classification/models.py` (`Macro-F1` `0.5294` $\rightarrow$ `0.5342`, `+0.0048`; with OOF calibration `0.5378`).
+   * *Zero-shot NLI (`EXP-06` $\rightarrow$ `EXP-08` raw):* Both use `src/classification/models.py` (`Macro-F1` `0.5250` $\rightarrow$ `0.5342`, `+0.0092`; with OOF calibration `0.5378`).
+   * *OOF probability calibration (`EXP-08` raw $\rightarrow$ tuned):* `0.5342` $\rightarrow$ `0.5378` (`+0.0036`).
+2. **Multi-factor transitions (explicitly noted):**
+   * `EXP-01` $\rightarrow$ `EXP-02` changed both evidence availability (none $\rightarrow$ Claim BM25) and classifier family (`LogReg` $\rightarrow$ `XGBoost`).
+   * `EXP-05` $\rightarrow$ `EXP-06` changed both numerical features (`+28`) and text stacking (single concatenated TF-IDF $\rightarrow$ separate claim-only and claim+evidence OOF TF-IDF probs).
+   * `EXP-09` $\rightarrow$ `EXP-10` combined 50/50 model ensembling with post-hoc multiplier calibration (`[0.9, 1.0, 1.0]`).
+3. **Single-seed & statistical significance note:** All logged experiments (`EXP-01`–`EXP-10`) and final test evaluation were executed with a single deterministic seed (`seed=42`) due to Colab T4 time constraints, so multi-seed variance is not yet measured. Run `python scripts/run_audit_and_significance.py` against saved `predictions/exp*_val_predictions.csv` files to compute paired bootstrap Macro-F1 95% CIs and McNemar p-values.
+
+### Final Blind Test Confusion Matrix (`evaluate_t3.py`, 3,656 claims)
+* `True` (717): Precision `0.5428`, Recall `0.4868`, **F1 = `0.5132`**
+* `False` (2,275): Precision `0.7737`, Recall `0.8114`, **F1 = `0.7921`**
+* `Conflicting` (664): Precision `0.3764`, Recall `0.3554`, **F1 = `0.3656`**
 * **Confusion Matrix** *(rows = gold `['True', 'False', 'Conflicting']`, cols = predicted)*:
   ```text
   [[ 349  237  131]
@@ -173,7 +186,7 @@ We directly applied core Information Retrieval and NLP principles from the cours
 ---
 
 ## 7. Team
-*(Fill in each group member's name, roll number, and one-line contribution before submitting your GitHub link.)*
+> **[ACTION REQUIRED BEFORE SUBMISSION]:** Replace the placeholders below with each group member's full name, roll number, and one-line contribution before submitting your GitHub link.
 * **Member 1** (`Roll No.`): ...
 * **Member 2** (`Roll No.`): ...
 * **Member 3** (`Roll No.`): ...

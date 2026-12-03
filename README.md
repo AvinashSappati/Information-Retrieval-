@@ -157,7 +157,8 @@ We directly applied core Information Retrieval and NLP principles from the cours
 │   ├── reasoning/                           # Numerical/temporal comparator, GPU NLI verifier, feature aggregator
 │   ├── classification/                      # Claim-only fallback, XGBoost/tabular models, DeBERTa + ensemble
 │   └── evaluation/                          # Macro-F1, silver MRR@K, CSV/JSON logger, prediction validator
-├── scripts/                                 # CLI pipelines for inspection and Phases 3–7
+├── scripts/                                 # CLI pipelines for inspection, Phases 3–7 & diagnostics
+├── tests/                                   # Unit & integration tests (anti-leakage, RRF, reasoning, metrics)
 ├── notebooks/                               # Colab-executable notebooks 01–08 importing src/
 ├── experiments/experiment_results.csv       # Recorded ablation logs (EXP-01..EXP-10)
 └── predictions/                             # Validation & test_predictions.csv outputs
@@ -178,7 +179,12 @@ We directly applied core Information Retrieval and NLP principles from the cours
    python scripts/run_phase6_optimization.py --config configs/default.json
    python scripts/run_phase7_final_predict.py --config configs/default.json --run-final-scorer
    ```
-4. **Verify final test score standalone:**
+4. **Run unit tests, anti-leakage audit & post-hoc research diagnostics (Recall@5/10/20, ensemble sweep, taxonomy breakdown, significance, error analysis):**
+   ```bash
+   python -m unittest discover -s tests -v
+   python scripts/run_diagnostics.py --config configs/default.json --run-clean-exp05b --run-multiseed
+   ```
+5. **Verify final test score standalone:**
    ```bash
    python evaluate_t3.py --gold <path_to>/english_test_gold_labels.json --pred predictions/test_predictions.csv
    ```

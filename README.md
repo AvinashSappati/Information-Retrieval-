@@ -236,7 +236,7 @@ We directly applied core Information Retrieval and NLP principles from the cours
 
 ## 7. Team
 All members contributed equally across design, experimentation, and evaluation:
-* **Avinash Sappali** (`24AI10001`): Designed the leakage-safe data pipeline, claim-keyed alignment, validation suite, and `EXP-01` claim-only fallback baseline.
+* **Avinash Sappati** (`24AI10001`): Designed the leakage-safe data pipeline, claim-keyed alignment, validation suite, and `EXP-01` claim-only fallback baseline.
 * **Sabavath Arun Singh** (`24AI10005`): Built the persistent `bm25s` 426K corpus index, decomposed sub-question retrieval, and hybrid Reciprocal Rank Fusion (`EXP-02`–`EXP-04`).
 * **Bokka Navadeep Pavan** (`24AI10019`): Implemented GPU-batched Cross-Encoder reranking (`ms-marco-MiniLM-L-6-v2`) with resumable checkpointing and retrieval MRR evaluation (`EXP-05`).
 * **Metla Gowtham Venkata Mahesh** (`24AI10037`): Engineered the numerical/temporal comparison features, `DeBERTa-v3` NLI verification, and claim-level feature aggregation (`EXP-06`–`EXP-07`).

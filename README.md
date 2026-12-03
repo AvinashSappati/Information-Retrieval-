@@ -186,7 +186,9 @@ We directly applied core Information Retrieval and NLP principles from the cours
 ---
 
 ## 7. Team
-> **[ACTION REQUIRED BEFORE SUBMISSION]:** Replace the placeholders below with each group member's full name, roll number, and one-line contribution before submitting your GitHub link.
-* **Member 1** (`Roll No.`): ...
-* **Member 2** (`Roll No.`): ...
-* **Member 3** (`Roll No.`): ...
+All members contributed equally across design, experimentation, and evaluation:
+* **Avinash Sappali** (`24AI10001`): Designed the leakage-safe data pipeline, claim-keyed alignment, validation suite, and `EXP-01` claim-only fallback baseline.
+* **Sabavath Arun Singh** (`24AI10005`): Built the persistent `bm25s` 426K corpus index, decomposed sub-question retrieval, and hybrid Reciprocal Rank Fusion (`EXP-02`–`EXP-04`).
+* **Bokka Navadeep Pavan** (`24AI10019`): Implemented GPU-batched Cross-Encoder reranking (`ms-marco-MiniLM-L-6-v2`) with resumable checkpointing and retrieval MRR evaluation (`EXP-05`).
+* **Metla Gowtham Venkata Mahesh** (`24AI10037`): Engineered the numerical/temporal comparison features, `DeBERTa-v3` NLI verification, and claim-level feature aggregation (`EXP-06`–`EXP-07`).
+* **Pareddi Sai Dinesh Reddy** (`24AI10041`): Implemented XGBoost/multi-model training, `DeBERTa-v3` fine-tuning, Macro-F1 ensemble calibration, blind test prediction, and final documentation (`EXP-08`–`EXP-10`).

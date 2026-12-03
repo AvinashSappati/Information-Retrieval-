@@ -111,7 +111,8 @@ NUMERICAL & TEMPORAL    NLI VERIFICATION        FINE-TUNED DEBERTA-V3
 
 ### Ablation Isolation & Experimental Limitations
 1. **Clean single-factor ablations:**
-   * *Retrieval (`EXP-02` $\rightarrow$ `EXP-03` $\rightarrow$ `EXP-04` $\rightarrow$ `EXP-05`):* Same classifier pipeline, isolating retrieval strategy; Cross-Encoder reranking yields `+0.0775` Val MRR@1 and `+0.0901` Val MRR@5 over Claim BM25.
+   * *Retrieval (`EXP-02` $\rightarrow$ `EXP-03` $\rightarrow$ `EXP-04` $\rightarrow$ `EXP-05`):* Same classifier pipeline, isolating retrieval strategy; Cross-Encoder reranking yields `+0.0775` Val MRR@1, `+0.0901` Val MRR@5, and `+10.76%` Recall@5 (`0.4543` $\rightarrow$ `0.5619`) over Claim BM25.
+   * *Isolated `models.py` stack (`EXP-05b`, no numerical/NLI):* Re-running `models.py` without numerical or NLI features yields `Macro-F1 = 0.5294` (`Accuracy = 0.6002`).
    * *Numerical reasoning (`EXP-07` $\rightarrow$ `EXP-08` raw):* Both use `src/classification/models.py` (`Macro-F1` `0.5294` $\rightarrow$ `0.5342`, `+0.0048`; with OOF calibration `0.5378`).
    * *Zero-shot NLI (`EXP-06` $\rightarrow$ `EXP-08` raw):* Both use `src/classification/models.py` (`Macro-F1` `0.5250` $\rightarrow$ `0.5342`, `+0.0092`; with OOF calibration `0.5378`).
    * *OOF probability calibration (`EXP-08` raw $\rightarrow$ tuned):* `0.5342` $\rightarrow$ `0.5378` (`+0.0036`).
@@ -119,7 +120,49 @@ NUMERICAL & TEMPORAL    NLI VERIFICATION        FINE-TUNED DEBERTA-V3
    * `EXP-01` $\rightarrow$ `EXP-02` changed both evidence availability (none $\rightarrow$ Claim BM25) and classifier family (`LogReg` $\rightarrow$ `XGBoost`).
    * `EXP-05` $\rightarrow$ `EXP-06` changed both numerical features (`+28`) and text stacking (single concatenated TF-IDF $\rightarrow$ separate claim-only and claim+evidence OOF TF-IDF probs).
    * `EXP-09` $\rightarrow$ `EXP-10` combined 50/50 model ensembling with post-hoc multiplier calibration (`[0.9, 1.0, 1.0]`).
-3. **Single-seed & statistical significance note:** All logged experiments (`EXP-01`–`EXP-10`) and final test evaluation were executed with a single deterministic seed (`seed=42`) due to Colab T4 time constraints, so multi-seed variance is not yet measured. Run `python scripts/run_audit_and_significance.py` against saved `predictions/exp*_val_predictions.csv` files to compute paired bootstrap Macro-F1 95% CIs and McNemar p-values.
+
+### Retrieval Recall@K Diagnostics (`val`, 3,084 claims, silver proxy)
+| Retrieval Stage | MRR@1 | MRR@5 | Recall@5 | Recall@10 | Recall@20 |
+|---|---:|---:|---:|---:|---:|
+| Claim-based BM25 | 0.2399 | 0.3169 | 0.4543 | 0.5804 | **0.6929** |
+| Question-based BM25 (RRF) | 0.1952 | 0.2727 | 0.4131 | 0.5289 | 0.6420 |
+| Hybrid BM25 (Claim + Question RRF) | 0.2088 | 0.2903 | 0.4403 | 0.5665 | 0.6829 |
+| **Cross-Encoder Reranked (MiniLM-L-6-v2, top-10 cached)** | **0.3174** | **0.4070** | **0.5619** | **0.6621** | — |
+
+### Ensemble Weight Justification (`val`, 3,084 claims)
+| DeBERTa Weight | XGBoost Weight | Raw Macro-F1 | Calibrated Macro-F1 | Multipliers | True F1 | False F1 | Conflicting F1 |
+|---:|---:|---:|---:|---|---:|---:|---:|
+| 100% | 0% | 0.5728 | 0.5775 | `[0.80, 1.35, 1.00]` | 0.4950 | 0.8023 | 0.4352 |
+| 75% | 25% | 0.5769 | 0.5824 | `[0.85, 1.20, 1.00]` | 0.4996 | **0.8051** | 0.4425 |
+| **50%** | **50%** | **0.5814** | **0.5859** | `[0.90, 1.00, 1.00]` | **0.5025** | 0.8002 | **0.4550** |
+| 25% | 75% | 0.5651 | 0.5663 | `[0.90, 0.80, 0.90]` | 0.4872 | 0.7839 | 0.4277 |
+| 0% | 100% | 0.5342 | 0.5417 | `[1.05, 1.40, 1.00]` | 0.4504 | 0.7817 | 0.3931 |
+
+### Statistical Significance & Multi-Seed Stability (`val`)
+* **Paired Bootstrap (2,000 resamples) & McNemar's Test:**
+  * `EXP-01` vs. `EXP-10`: $\Delta\text{Macro-F1} = +0.0550$ (95% CI `[+0.0359, +0.0759]`, bootstrap $p < 0.0005$; McNemar $\chi^2 = 39.70$, $p < 10^{-4}$).
+  * `EXP-08` vs. `EXP-09`: $\Delta\text{Macro-F1} = +0.0350$ (95% CI `[+0.0126, +0.0558]`, bootstrap $p = 0.0020$; McNemar $\chi^2 = 6.18$, $p = 0.0129$).
+  * `EXP-09` vs. `EXP-10`: $\Delta\text{Macro-F1} = +0.0131$ (95% CI `[-0.0004, +0.0275]`, bootstrap $p = 0.0630$; McNemar $\chi^2 = 7.47$, $p = 0.0063$).
+  * `EXP-01` vs. `EXP-08`: $\Delta\text{Macro-F1} = +0.0069$ (bootstrap $p = 0.4390$; McNemar $p = 0.1048$).
+* **Multi-Seed Stability (`EXP-08` XGBoost across seeds `42, 1024, 2025`):** Tuned Macro-F1 = `0.5252`, `0.5286`, `0.5295` (**mean = `0.5278`**, **std = `0.0023`**). *(Note: `EXP-09` DeBERTa & `EXP-10` test scoring used a single seed `42` due to Colab T4 runtime limits.)*
+
+### Claim-Category Breakdown (`taxonomy_label` Macro-F1 on `val`)
+| Category (Count) | EXP-01 (Claim-only) | EXP-08 (XGBoost) | EXP-09 (DeBERTa) | EXP-10 (Ensemble) |
+|---|---:|---:|---:|---:|
+| `statistical` (1,432) | 0.5209 | 0.5356 | 0.5588 | **0.5775** |
+| `temporal` (844) | 0.4939 | 0.5266 | **0.5967** | 0.5885 |
+| `interval` (469) | 0.4373 | 0.4626 | 0.5423 | **0.5440** |
+| `comparison` (339) | **0.5451** | 0.5026 | 0.5193 | 0.5269 |
+
+### Error Analysis & Qualitative Examples (`EXP-10` on `val`: 1,057 / 3,084 errors)
+* **Error breakdown:** `numerical_reasoning_failure`: **366** (34.6%) · `conflicting_boundary_ambiguity`: **273** (25.8%) · `temporal_mismatch`: **186** (17.6%) · `retrieval_failure`: **107** (10.1%) · `classifier_failure`: **78** (7.4%) · `contradictory_evidence`: **47** (4.4%).
+* **Qualitative Successes:**
+  * *Interval (`False` $\rightarrow$ `False`):* *"Amit Shah said Narendra Modi sleeps for 24 hours for the welfare of the poor."* — Top-1 evidence: *"'pm modi sleeps for only two hours and works for 22 hours every day'..."*
+  * *Temporal (`False` $\rightarrow$ `False`):* *"Video of show Pakistani players celebrating the rain-hit match against India in Asia Cup 2023"* — Top-1 evidence dates the Super 4 rain-hit match to Sept 11, 2023.
+* **Qualitative Failures:**
+  * *Numerical / Scope (`False` $\rightarrow$ `Conflicting`):* *"Joe Biden wants to raise taxes on 82% of all Americans."* — Top-1 evidence mentions *"raise long-term capital-gains tax for the wealthiest americans to 43.4%"*, causing partial-match confusion.
+  * *Retrieval Failure (`Conflicting` $\rightarrow$ `True`):* *"Says that in 2009, Jon Huntsman said that the Recovery Act wasn't large enough and asked for $14.4 billion..."* — Top-1 evidence retrieved a `$4.5 billion` DOE grid snippet instead of Huntsman's statement.
+  * *Multilingual Noise (`False` $\rightarrow$ `Conflicting`):* German claim (`val` index 3) tagged `lang='en'` retrieved an unrelated German Covid regulation snippet.
 
 ### Final Blind Test Confusion Matrix (`evaluate_t3.py`, 3,656 claims)
 * `True` (717): Precision `0.5428`, Recall `0.4868`, **F1 = `0.5132`**

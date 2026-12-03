@@ -38,17 +38,19 @@ def format_claim_evidence_input(
 
 
 def _load_deberta_for_training(model_name: str):
+    import torch
     from transformers import AutoModelForSequenceClassification, AutoTokenizer
 
     try:
         tok = AutoTokenizer.from_pretrained(model_name)
-        mdl = AutoModelForSequenceClassification.from_pretrained(model_name)
+        mdl = AutoModelForSequenceClassification.from_pretrained(model_name, torch_dtype=torch.float32)
     except Exception as exc:
         print(f"[DeBERTa] Cache/safetensors load failed ({exc}); retrying with force_download=True, use_safetensors=False...")
         tok = AutoTokenizer.from_pretrained(model_name, force_download=True)
         mdl = AutoModelForSequenceClassification.from_pretrained(
-            model_name, force_download=True, use_safetensors=False
+            model_name, force_download=True, use_safetensors=False, torch_dtype=torch.float32
         )
+    mdl.float()
     return tok, mdl
 
 
@@ -132,7 +134,13 @@ def train_or_load_deberta_verifier(
     feat_dir = get_artifact_dir(cfg, "features_dir", create=True)
     val_probs_cache = feat_dir / "exp09_deberta_val_probs.json"
 
-    if ckpt_dir.exists() and val_probs_cache.exists() and not force_retrain:
+    has_weights = ckpt_dir.exists() and (
+        (ckpt_dir / "model.safetensors").exists()
+        or (ckpt_dir / "pytorch_model.bin").exists()
+        or any(ckpt_dir.glob("*.safetensors"))
+        or any(ckpt_dir.glob("*.bin"))
+    )
+    if has_weights and val_probs_cache.exists() and not force_retrain:
         cached_val_probs = read_json(val_probs_cache)
         if len(cached_val_probs) == len(val_claims):
             print(f"[EXP-09 DeBERTa] Loaded cached checkpoint & val probabilities from {ckpt_dir}")
@@ -260,8 +268,10 @@ def train_or_load_deberta_verifier(
             best_f1 = m["macro_f1"]
             best_val_probs = val_probs
             ckpt_dir.mkdir(parents=True, exist_ok=True)
-            model.save_pretrained(str(ckpt_dir), safe_serialization=False)
+            model.save_pretrained(str(ckpt_dir))
             tokenizer.save_pretrained(str(ckpt_dir))
+            if not ((ckpt_dir / "model.safetensors").exists() or (ckpt_dir / "pytorch_model.bin").exists()):
+                model.save_pretrained(str(ckpt_dir), safe_serialization=False)
             atomic_write_json(val_probs_cache, best_val_probs, indent=None)
             print(f"  -> Saved new best checkpoint to {ckpt_dir} (Macro-F1={best_f1:.4f})")
 
@@ -306,7 +316,10 @@ def predict_deberta_split(
     device = "cuda" if torch.cuda.is_available() else "cpu"
     use_fp16 = bool(cfg["runtime"].get("fp16", True)) and device == "cuda"
     tokenizer = AutoTokenizer.from_pretrained(str(model_dir))
-    model = AutoModelForSequenceClassification.from_pretrained(str(model_dir), use_safetensors=False)
+    try:
+        model = AutoModelForSequenceClassification.from_pretrained(str(model_dir))
+    except Exception:
+        model = AutoModelForSequenceClassification.from_pretrained(str(model_dir), use_safetensors=False)
     model.to(device)
     if use_fp16:
         model.half()

@@ -134,6 +134,10 @@ def train_or_load_deberta_verifier(
     feat_dir = get_artifact_dir(cfg, "features_dir", create=True)
     val_probs_cache = feat_dir / "exp09_deberta_val_probs.json"
 
+    if force_retrain:
+        for stale in feat_dir.glob("exp09_deberta_*_probs.json"):
+            stale.unlink()
+
     has_weights = ckpt_dir.exists() and (
         (ckpt_dir / "model.safetensors").exists()
         or (ckpt_dir / "pytorch_model.bin").exists()

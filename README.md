@@ -83,7 +83,7 @@ NUMERICAL & TEMPORAL    NLI VERIFICATION        FINE-TUNED DEBERTA-V3
    * Combined with **13** retrieval features + **28** numerical features + **6** leak-free 5-fold OOF TF-IDF `LogisticRegression` probabilities (`claim-only` and `claim+evidence` separated so noisy passages do not dilute claim text) into **XGBoost** (`n_estimators=400`, `max_depth=4`, `lr=0.04`, balanced `sample_weight`).
 5. **Fine-Tuned Verifier & Ensemble (`src/classification/neural_verifier.py`):**
    * Fine-tuned `MoritzLaurer/DeBERTa-v3-base-mnli-fever-anli` using `(premise = top-5 reranked snippets, hypothesis = claim)` (matching NLI pretraining and `src/reasoning/nli.py`) for `3` epochs (`batch_size=8`, `grad_accum=2`, `lr=2e-5`, `max_length=448`, `fp16` AMP with `fp32` master weights, smoothed inverse-sqrt class weights).
-   * Final frozen **EXP-10** system blends `0.5 * P(DeBERTa) + 0.5 * P(XGBoost)` with class multipliers `[0.9, 1.0, 1.0]` (`True`, `False`, `Conflicting`).
+   * Final frozen **EXP-10** system blends `0.5 * P(DeBERTa) + 0.5 * P(XGBoost)` with class multipliers `[1.2, 1.25, 1.0]` (`True`, `False`, `Conflicting`).
 
 ---
 
@@ -92,7 +92,7 @@ NUMERICAL & TEMPORAL    NLI VERIFICATION        FINE-TUNED DEBERTA-V3
 ### Retrieval Evaluation Note & Anti-Leakage Audit
 * **Why Test MRR@1 and MRR@5 are N/A:** Neither `test_set_english_claim.json` (`claim` only) nor `english_test_gold_labels.json` (`claim`, `label` only) contains passage-level relevance judgments (`qrels`) or a reference `doc` article. Per the assignment rule *"Do not invent relevance labels"*, Test MRR@1 and MRR@5 cannot be computed and are reported as `N/A`.
 * **Dev Retrieval Proxy (`val` only):** Because no gold `qrels` exist on `val` either, `MRR@1`, `MRR@5`, and `Recall@5` are measured offline using a silver overlap proxy (`shared 5-gram` or `>= 12 non-claim content tokens` vs. the `val` reference `doc`).
-* **Anti-Leakage Audit (`scripts/run_audit_and_significance.py`):** Automated codebase inspection confirms `strip_forbidden_doc=True` is enforced across all `src/`, `scripts/`, and `notebooks/` data loaders (`src/preprocessing/data_loader.py` & `validation.py`), `doc` is **never** passed to BM25, Cross-Encoder, NLI, numerical features, or classifiers, and `doc` is read strictly offline inside `src/evaluation/metrics.py` for `val` retrieval logging only. Moreover, using Cross-Encoder reranked passages (`EXP-05` retrieval) is independently validated by downstream validation Macro-F1 gains (`EXP-08 = 0.5378`, `EXP-10 = 0.5859` vs. `EXP-02 = 0.5198`).
+* **Anti-Leakage Audit (`scripts/run_audit_and_significance.py`):** Automated codebase inspection confirms `strip_forbidden_doc=True` is enforced across all `src/`, `scripts/`, and `notebooks/` data loaders (`src/preprocessing/data_loader.py` & `validation.py`), `doc` is **never** passed to BM25, Cross-Encoder, NLI, numerical features, or classifiers, and `doc` is read strictly offline inside `src/evaluation/metrics.py` for `val` retrieval logging only. Moreover, using Cross-Encoder reranked passages (`EXP-05` retrieval) is independently validated by downstream validation Macro-F1 gains (`EXP-08 = 0.5378`, `EXP-10 = 0.5968` vs. `EXP-02 = 0.5198`).
 
 ### Validation & Test Results (`val` = 3,084 claims, `test` = 3,656 claims)
 | Exp ID | Architecture / Change | Val MRR@1 | Val MRR@5 | Test MRR@1 | Test MRR@5 | Accuracy | True F1 | False F1 | Conflicting F1 | Macro-F1 |
@@ -105,9 +105,9 @@ NUMERICAL & TEMPORAL    NLI VERIFICATION        FINE-TUNED DEBERTA-V3
 | **EXP-06** | + Numerical/Temporal Reasoning (28 feat) + separate claim/pair OOF TF-IDF | 0.3174 | 0.4070 | N/A | N/A | 0.5973 | 0.4219 | 0.7579 | 0.3952 | 0.5250 |
 | **EXP-07** | + Zero-shot DeBERTa NLI (without numerical features, same stack as EXP-06) | 0.3174 | 0.4070 | N/A | N/A | 0.6041 | 0.4227 | 0.7614 | 0.4040 | 0.5294 |
 | **EXP-08** | Complete Tabular Stack (Retrieval + Numerical + NLI + XGBoost + OOF tuning) | 0.3174 | 0.4070 | N/A | N/A | 0.6174 | 0.4209 | 0.7728 | 0.4196 | 0.5378 |
-| **EXP-09** | Fine-tuned `DeBERTa-v3-base-mnli-fever-anli` over top-5 reranked snippets | 0.3174 | 0.4070 | N/A | N/A | 0.6404 | **0.5295** | 0.7874 | 0.4014 | 0.5728 |
-| **EXP-10** | **Final Ensemble (0.5 DeBERTa + 0.5 EXP-08 XGBoost, mult `[0.9, 1.0, 1.0]`) [Val]** | **0.3174** | **0.4070** | N/A | N/A | **0.6573** | 0.5025 | **0.8002** | **0.4550** | **0.5859** |
-| **TEST** | **Frozen EXP-10 Ensemble Evaluated Once on Blind Test (`evaluate_t3.py`)** | — | — | **N/A** | **N/A** | **0.6649** | **0.5132** | **0.7921** | **0.3656** | **0.5570** |
+| **EXP-09** | Fine-tuned `DeBERTa-v3-base-mnli-fever-anli` (`premise=evidence, hyp=claim`) | 0.3174 | 0.4070 | N/A | N/A | 0.6534 | 0.5094 | 0.7964 | 0.4437 | 0.5832 |
+| **EXP-10** | **Final Ensemble (0.5 DeBERTa + 0.5 EXP-08 XGBoost, mult `[1.2, 1.25, 1.0]`) [Val]** | **0.3174** | **0.4070** | N/A | N/A | **0.6748** | **0.5316** | **0.8123** | **0.4465** | **0.5968** |
+| **TEST** | **Frozen EXP-10 Ensemble Evaluated Once on Blind Test (`evaluate_t3.py`)** | — | — | **N/A** | **N/A** | **0.6663** | **0.5183** | **0.7989** | **0.2663** | **0.5278** |
 
 ### Ablation Isolation & Experimental Limitations
 1. **Clean single-factor ablations:**
@@ -116,10 +116,11 @@ NUMERICAL & TEMPORAL    NLI VERIFICATION        FINE-TUNED DEBERTA-V3
    * *Numerical reasoning (`EXP-07` $\rightarrow$ `EXP-08` raw):* Both use `src/classification/models.py` (`Macro-F1` `0.5294` $\rightarrow$ `0.5342`, `+0.0048`; with OOF calibration `0.5378`).
    * *Zero-shot NLI (`EXP-06` $\rightarrow$ `EXP-08` raw):* Both use `src/classification/models.py` (`Macro-F1` `0.5250` $\rightarrow$ `0.5342`, `+0.0092`; with OOF calibration `0.5378`).
    * *OOF probability calibration (`EXP-08` raw $\rightarrow$ tuned):* `0.5342` $\rightarrow$ `0.5378` (`+0.0036`).
+   * *DeBERTa NLI ordering fix:* Correcting `(claim, evidence)` $\rightarrow$ `(premise=evidence, hypothesis=claim)` improved `EXP-09` Val Macro-F1 from `0.5728` $\rightarrow$ **`0.5832`** and `EXP-10` Val Macro-F1 from `0.5859` $\rightarrow$ **`0.5968`**.
 2. **Multi-factor transitions (explicitly noted):**
    * `EXP-01` $\rightarrow$ `EXP-02` changed both evidence availability (none $\rightarrow$ Claim BM25) and classifier family (`LogReg` $\rightarrow$ `XGBoost`).
    * `EXP-05` $\rightarrow$ `EXP-06` changed both numerical features (`+28`) and text stacking (single concatenated TF-IDF $\rightarrow$ separate claim-only and claim+evidence OOF TF-IDF probs).
-   * `EXP-09` $\rightarrow$ `EXP-10` combined 50/50 model ensembling with post-hoc multiplier calibration (`[0.9, 1.0, 1.0]`).
+   * `EXP-09` $\rightarrow$ `EXP-10` combined 50/50 model ensembling with post-hoc multiplier calibration (`[1.2, 1.25, 1.0]`).
 
 ### Retrieval Recall@K Diagnostics (`val`, 3,084 claims, silver proxy)
 | Retrieval Stage | MRR@1 | MRR@5 | Recall@5 | Recall@10 | Recall@20 |
@@ -132,58 +133,58 @@ NUMERICAL & TEMPORAL    NLI VERIFICATION        FINE-TUNED DEBERTA-V3
 ### Ensemble Weight Justification (`val`, 3,084 claims)
 | DeBERTa Weight | XGBoost Weight | Raw Macro-F1 | Calibrated Macro-F1 | Multipliers | True F1 | False F1 | Conflicting F1 |
 |---:|---:|---:|---:|---|---:|---:|---:|
-| 100% | 0% | 0.5728 | 0.5775 | `[0.80, 1.35, 1.00]` | 0.4950 | 0.8023 | 0.4352 |
-| 75% | 25% | 0.5769 | 0.5824 | `[0.85, 1.20, 1.00]` | 0.4996 | **0.8051** | 0.4425 |
-| **50%** | **50%** | **0.5814** | **0.5859** | `[0.90, 1.00, 1.00]` | **0.5025** | 0.8002 | **0.4550** |
-| 25% | 75% | 0.5651 | 0.5663 | `[0.90, 0.80, 0.90]` | 0.4872 | 0.7839 | 0.4277 |
+| 100% | 0% | 0.5832 | 0.5854 | `[1.75, 1.80, 1.00]` | **0.5346** | 0.8086 | 0.4131 |
+| 75% | 25% | 0.5836 | 0.5908 | `[1.25, 1.95, 1.00]` | 0.5232 | **0.8176** | 0.4316 |
+| **50%** | **50%** | **0.5868** | **0.5968** | `[1.20, 1.25, 1.00]` | 0.5316 | 0.8123 | 0.4465 |
+| 25% | 75% | 0.5735 | 0.5806 | `[1.00, 1.15, 1.00]` | 0.4881 | 0.8064 | **0.4474** |
 | 0% | 100% | 0.5342 | 0.5417 | `[1.05, 1.40, 1.00]` | 0.4504 | 0.7817 | 0.3931 |
 
 ### Statistical Significance & Multi-Seed Stability (`val`)
 * **Paired Bootstrap (2,000 resamples) & McNemar's Test:**
-  * `EXP-01` vs. `EXP-10`: $\Delta\text{Macro-F1} = +0.0550$ (95% CI `[+0.0359, +0.0759]`, bootstrap $p < 0.0005$; McNemar $\chi^2 = 39.70$, $p < 10^{-4}$).
-  * `EXP-08` vs. `EXP-09`: $\Delta\text{Macro-F1} = +0.0350$ (95% CI `[+0.0126, +0.0558]`, bootstrap $p = 0.0020$; McNemar $\chi^2 = 6.18$, $p = 0.0129$).
-  * `EXP-09` vs. `EXP-10`: $\Delta\text{Macro-F1} = +0.0131$ (95% CI `[-0.0004, +0.0275]`, bootstrap $p = 0.0630$; McNemar $\chi^2 = 7.47$, $p = 0.0063$).
+  * `EXP-01` vs. `EXP-10`: $\Delta\text{Macro-F1} = +0.0659$ (95% CI `[+0.0454, +0.0876]`, bootstrap $p < 0.0005$; McNemar $\chi^2 = 61.63$, $p < 10^{-4}$).
+  * `EXP-08` vs. `EXP-09`: $\Delta\text{Macro-F1} = +0.0454$ (95% CI `[+0.0238, +0.0661]`, bootstrap $p < 0.0005$; McNemar $\chi^2 = 15.90$, $p = 6.7 \times 10^{-5}$).
+  * `EXP-09` vs. `EXP-10`: $\Delta\text{Macro-F1} = +0.0136$ (95% CI `[+0.0037, +0.0236]`, bootstrap $p = 0.0080$; McNemar $\chi^2 = 20.71$, $p = 5 \times 10^{-6}$).
   * `EXP-01` vs. `EXP-08`: $\Delta\text{Macro-F1} = +0.0069$ (bootstrap $p = 0.4390$; McNemar $p = 0.1048$).
 * **Multi-Seed Stability (`EXP-08` XGBoost across seeds `42, 1024, 2025`):** Tuned Macro-F1 = `0.5252`, `0.5286`, `0.5295` (**mean = `0.5278`**, **std = `0.0023`**). *(Note: `EXP-09` DeBERTa & `EXP-10` test scoring used a single seed `42` due to Colab T4 runtime limits.)*
 
-### Known Limitations & Post-Audit Retraining Status
-* **DeBERTa NLI Pair Ordering Fix:** During final audit, `src/classification/neural_verifier.py` (`format_claim_evidence_input`) was corrected from `(claim, evidence)` to `(premise=evidence, hypothesis=claim)` for full consistency with `src/reasoning/nli.py` and `DeBERTa-v3-base-mnli-fever-anli` pretraining. The `EXP-09` (`0.5728`), `EXP-10` (`0.5859` val / `0.5570` test) figures and `predictions/test_predictions.csv` currently stored in this repository were generated from the pre-fix Colab run; re-running Phase 6 (`--force-retrain`) and Phase 7 on a CUDA T4 GPU is required to refresh `EXP-09`, `EXP-10`, and `test_predictions.csv` under the corrected ordering.
-* **Notebook 08 Protocol Cleanup:** Temporary Colab monkey-patch cells and a duplicate `evaluate_t3.py` call in `notebooks/08_ablation_final_evaluation.ipynb` were removed, and validation-only diagnostics (`run_diagnostics.py`) were ordered before Phase 7 test scoring.
-* **Class Imbalance & Multilingual Noise:** `Conflicting` remains the hardest class (`0.4550` val / `0.3656` test F1), and a small subset of claims tagged `lang='en'` (e.g., German claims in `val`) degrade lexical retrieval.
+### Known Limitations & Generalization Analysis
+* **Validation-to-Test Calibration Shift (`Conflicting` Recall):** Tuning class multipliers `[1.2, 1.25, 1.0]` on `val` boosted `val` Macro-F1 (`0.5868` raw $\rightarrow$ `0.5968` calibrated) and improved blind test **Accuracy (`0.6663`)**, **`True` F1 (`0.5183`)**, and **`False` F1 (`0.7989`)**, but under-predicted `Conflicting` on the test split (335 predicted vs. 664 gold, yielding `Conflicting` F1 = `0.2663` and Test Macro-F1 = `0.5278`). Per protocol, no post-hoc test re-tuning was performed.
+* **Multilingual Noise:** A small subset of claims tagged `lang='en'` (e.g., German claims in `val`) degrade lexical retrieval.
 
 ### Claim-Category Breakdown (`taxonomy_label` Macro-F1 on `val`)
 | Category (Count) | EXP-01 (Claim-only) | EXP-08 (XGBoost) | EXP-09 (DeBERTa) | EXP-10 (Ensemble) |
 |---|---:|---:|---:|---:|
-| `statistical` (1,432) | 0.5209 | 0.5356 | 0.5588 | **0.5775** |
-| `temporal` (844) | 0.4939 | 0.5266 | **0.5967** | 0.5885 |
-| `interval` (469) | 0.4373 | 0.4626 | 0.5423 | **0.5440** |
-| `comparison` (339) | **0.5451** | 0.5026 | 0.5193 | 0.5269 |
+| `statistical` (1,432) | 0.5209 | 0.5356 | 0.5691 | **0.5863** |
+| `temporal` (844) | 0.4939 | 0.5266 | 0.6007 | **0.6101** |
+| `interval` (469) | 0.4373 | 0.4626 | 0.5306 | **0.5411** |
+| `comparison` (339) | 0.5451 | 0.5026 | 0.5582 | **0.5627** |
 
-### Error Analysis & Qualitative Examples (`EXP-10` on `val`: 1,057 / 3,084 errors)
-* **Error breakdown:** `numerical_reasoning_failure`: **366** (34.6%) · `conflicting_boundary_ambiguity`: **273** (25.8%) · `temporal_mismatch`: **186** (17.6%) · `retrieval_failure`: **107** (10.1%) · `classifier_failure`: **78** (7.4%) · `contradictory_evidence`: **47** (4.4%).
+### Error Analysis & Qualitative Examples (`EXP-10` on `val`: 1,003 / 3,084 errors)
+* **Error breakdown:** `numerical_reasoning_failure`: **355** (35.4%) · `conflicting_boundary_ambiguity`: **259** (25.8%) · `temporal_mismatch`: **165** (16.5%) · `retrieval_failure`: **99** (9.9%) · `classifier_failure`: **82** (8.2%) · `contradictory_evidence`: **43** (4.3%).
 * **Qualitative Successes:**
   * *Interval (`False` $\rightarrow$ `False`):* *"Amit Shah said Narendra Modi sleeps for 24 hours for the welfare of the poor."* — Top-1 evidence: *"'pm modi sleeps for only two hours and works for 22 hours every day'..."*
   * *Temporal (`False` $\rightarrow$ `False`):* *"Video of show Pakistani players celebrating the rain-hit match against India in Asia Cup 2023"* — Top-1 evidence dates the Super 4 rain-hit match to Sept 11, 2023.
+  * *Multilingual Interval (`False` $\rightarrow$ `False`):* German claim (`val` index 3) correctly classified as `False` after the NLI ordering fix.
 * **Qualitative Failures:**
-  * *Numerical / Scope (`False` $\rightarrow$ `Conflicting`):* *"Joe Biden wants to raise taxes on 82% of all Americans."* — Top-1 evidence mentions *"raise long-term capital-gains tax for the wealthiest americans to 43.4%"*, causing partial-match confusion.
+  * *Numerical / Retrieval (`True` $\rightarrow$ `Conflicting`):* *"Says Dino Rossi 'stripped' health care 'from 45,000 children.'"* — Top-1 evidence retrieved an unrelated 2005 lawsuit snippet instead of the healthcare record.
+  * *Scope / Interval (`False` $\rightarrow$ `Conflicting`):* *"Over 90 percent of the American people think we have to get assault weapons off the street — period."* — Top-1 evidence states *"50 percent support a nationwide ban"*, yet `Conflicting` was predicted over `False`.
   * *Retrieval Failure (`Conflicting` $\rightarrow$ `True`):* *"Says that in 2009, Jon Huntsman said that the Recovery Act wasn't large enough and asked for $14.4 billion..."* — Top-1 evidence retrieved a `$4.5 billion` DOE grid snippet instead of Huntsman's statement.
-  * *Multilingual Noise (`False` $\rightarrow$ `Conflicting`):* German claim (`val` index 3) tagged `lang='en'` retrieved an unrelated German Covid regulation snippet.
 
 ### Final Blind Test Confusion Matrix (`evaluate_t3.py`, 3,656 claims)
-* `True` (717): Precision `0.5428`, Recall `0.4868`, **F1 = `0.5132`**
-* `False` (2,275): Precision `0.7737`, Recall `0.8114`, **F1 = `0.7921`**
-* `Conflicting` (664): Precision `0.3764`, Recall `0.3554`, **F1 = `0.3656`**
+* `True` (717): Precision `0.4798`, Recall `0.5635`, **F1 = `0.5183`**
+* `False` (2,275): Precision `0.7660`, Recall `0.8347`, **F1 = `0.7989`**
+* `Conflicting` (664): Precision `0.3970`, Recall `0.2003`, **F1 = `0.2663`**
 * **Confusion Matrix** *(rows = gold `['True', 'False', 'Conflicting']`, cols = predicted)*:
   ```text
-  [[ 349  237  131]
-   [ 169 1846  260]
-   [ 125  303  236]]
+  [[ 404  249   64]
+   [ 238 1899  138]
+   [ 200  331  133]]
   ```
 
 ---
 
 ## 5. Discussion (Course Concepts Applied)
-We directly applied core Information Retrieval and NLP principles from the course across the pipeline: **BM25 lexical scoring** (TF, IDF, and document length normalization over 426,740 snippets) gave fast first-stage recall and exact number matching, while **query decomposition + Reciprocal Rank Fusion (RRF)** broadened candidate coverage for multi-part claims (`Recall@5` reached `0.5619` after reranking). Because lexical BM25 suffered from false-positive keyword overlap (`MRR@1 = 0.2399`), adding a **two-stage neural Cross-Encoder reranker** (`ms-marco-MiniLM-L-6-v2`) boosted `MRR@1` by +32% relative (`0.3174`) and `MRR@5` to `0.4070`. Downstream, **Natural Language Inference (NLI)**, **domain-specific numerical/temporal normalization**, **out-of-fold probability stacking**, and **Macro-F1 cost-sensitive calibration** worked together—fine-tuned DeBERTa dramatically lifted `True` F1 (`0.4209` $\rightarrow$ `0.5295`), while the numerical/NLI XGBoost model strengthened `Conflicting` F1 (`0.4014` $\rightarrow$ `0.4550` in the ensemble).
+We directly applied core Information Retrieval and NLP principles from the course across the pipeline: **BM25 lexical scoring** (TF, IDF, and document length normalization over 426,740 snippets) gave fast first-stage recall and exact number matching, while **query decomposition + Reciprocal Rank Fusion (RRF)** broadened candidate coverage for multi-part claims (`Recall@5` reached `0.5619` after reranking). Because lexical BM25 suffered from false-positive keyword overlap (`MRR@1 = 0.2399`), adding a **two-stage neural Cross-Encoder reranker** (`ms-marco-MiniLM-L-6-v2`) boosted `MRR@1` by +32% relative (`0.3174`) and `MRR@5` to `0.4070`. Downstream, **Natural Language Inference (NLI)** (`premise=evidence, hypothesis=claim`), **domain-specific numerical/temporal normalization**, **out-of-fold probability stacking**, and **Macro-F1 cost-sensitive calibration** worked together—fine-tuned DeBERTa lifted validation `True` F1 (`0.4209` $\rightarrow$ `0.5094`) and `Conflicting` F1 (`0.4196` $\rightarrow$ `0.4437`), and the 50/50 ensemble with XGBoost reached **`0.5968` Val Macro-F1** (`0.6748` Val Accuracy) and **`0.6663` Test Accuracy / `0.5278` Test Macro-F1**.
 
 ---
 
@@ -191,7 +192,7 @@ We directly applied core Information Retrieval and NLP principles from the cours
 
 ### Hardware Used
 * **Development:** Windows laptop (VS Code + local Python 3.10 validation).
-* **Execution:** Google Colab **NVIDIA Tesla T4 (16 GB VRAM)** with Google Drive persistent caching (`bm25s` index ~20–40s one-time, Cross-Encoder reranking & DeBERTa NLI cached in resumable JSONL files, DeBERTa 3-epoch fine-tuning <10 min).
+* **Execution:** Google Colab **NVIDIA Tesla T4 (16 GB VRAM)** with Google Drive persistent caching (`bm25s` index ~20–40s one-time, Cross-Encoder reranking & DeBERTa NLI cached in resumable JSONL files, DeBERTa 3-epoch fine-tuning `1,385.7s` (~23 min) + `46.3s` inference).
 
 ### Repository Structure
 ```text

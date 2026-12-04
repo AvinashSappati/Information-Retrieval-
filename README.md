@@ -82,7 +82,7 @@ NUMERICAL & TEMPORAL    NLI VERIFICATION        FINE-TUNED DEBERTA-V3
    * `MoritzLaurer/DeBERTa-v3-base-mnli-fever-anli` (`fp16`, `batch_size=32`, `max_length=384`) scores `(evidence_i, claim)` pairs, producing **20** NLI features (max/mean/rerank-weighted entailment & contradiction, plus conflict indicators like `min(max_entail, max_contradict)`).
    * Combined with **13** retrieval features + **28** numerical features + **6** leak-free 5-fold OOF TF-IDF `LogisticRegression` probabilities (`claim-only` and `claim+evidence` separated so noisy passages do not dilute claim text) into **XGBoost** (`n_estimators=400`, `max_depth=4`, `lr=0.04`, balanced `sample_weight`).
 5. **Fine-Tuned Verifier & Ensemble (`src/classification/neural_verifier.py`):**
-   * Fine-tuned `MoritzLaurer/DeBERTa-v3-base-mnli-fever-anli` on `(claim, top-5 reranked snippets)` for `3` epochs (`batch_size=8`, `grad_accum=2`, `lr=2e-5`, `max_length=448`, `fp16` AMP with `fp32` master weights, smoothed inverse-sqrt class weights).
+   * Fine-tuned `MoritzLaurer/DeBERTa-v3-base-mnli-fever-anli` using `(premise = top-5 reranked snippets, hypothesis = claim)` (matching NLI pretraining and `src/reasoning/nli.py`) for `3` epochs (`batch_size=8`, `grad_accum=2`, `lr=2e-5`, `max_length=448`, `fp16` AMP with `fp32` master weights, smoothed inverse-sqrt class weights).
    * Final frozen **EXP-10** system blends `0.5 * P(DeBERTa) + 0.5 * P(XGBoost)` with class multipliers `[0.9, 1.0, 1.0]` (`True`, `False`, `Conflicting`).
 
 ---
@@ -146,6 +146,11 @@ NUMERICAL & TEMPORAL    NLI VERIFICATION        FINE-TUNED DEBERTA-V3
   * `EXP-01` vs. `EXP-08`: $\Delta\text{Macro-F1} = +0.0069$ (bootstrap $p = 0.4390$; McNemar $p = 0.1048$).
 * **Multi-Seed Stability (`EXP-08` XGBoost across seeds `42, 1024, 2025`):** Tuned Macro-F1 = `0.5252`, `0.5286`, `0.5295` (**mean = `0.5278`**, **std = `0.0023`**). *(Note: `EXP-09` DeBERTa & `EXP-10` test scoring used a single seed `42` due to Colab T4 runtime limits.)*
 
+### Known Limitations & Post-Audit Retraining Status
+* **DeBERTa NLI Pair Ordering Fix:** During final audit, `src/classification/neural_verifier.py` (`format_claim_evidence_input`) was corrected from `(claim, evidence)` to `(premise=evidence, hypothesis=claim)` for full consistency with `src/reasoning/nli.py` and `DeBERTa-v3-base-mnli-fever-anli` pretraining. The `EXP-09` (`0.5728`), `EXP-10` (`0.5859` val / `0.5570` test) figures and `predictions/test_predictions.csv` currently stored in this repository were generated from the pre-fix Colab run; re-running Phase 6 (`--force-retrain`) and Phase 7 on a CUDA T4 GPU is required to refresh `EXP-09`, `EXP-10`, and `test_predictions.csv` under the corrected ordering.
+* **Notebook 08 Protocol Cleanup:** Temporary Colab monkey-patch cells and a duplicate `evaluate_t3.py` call in `notebooks/08_ablation_final_evaluation.ipynb` were removed, and validation-only diagnostics (`run_diagnostics.py`) were ordered before Phase 7 test scoring.
+* **Class Imbalance & Multilingual Noise:** `Conflicting` remains the hardest class (`0.4550` val / `0.3656` test F1), and a small subset of claims tagged `lang='en'` (e.g., German claims in `val`) degrade lexical retrieval.
+
 ### Claim-Category Breakdown (`taxonomy_label` Macro-F1 on `val`)
 | Category (Count) | EXP-01 (Claim-only) | EXP-08 (XGBoost) | EXP-09 (DeBERTa) | EXP-10 (Ensemble) |
 |---|---:|---:|---:|---:|
@@ -208,26 +213,26 @@ We directly applied core Information Retrieval and NLP principles from the cours
 ```
 
 ### Exact Reproduction Steps
-1. **Place the dataset** (`English/` folder containing the JSON splits, evidence mappings, and `Evidence corpus/final_english_corpus.json`) at `English-20261201T173742Z-1-001/English/` locally or `/content/drive/MyDrive/FactChecker/data/English/` in Google Drive (or pass `--data-dir` / `CUSTOM_DATA_DIR`).
+1. **Place the dataset** (`English/` folder containing the JSON splits, evidence mappings, and `Evidence corpus/final_english_corpus.json`) at `English-20261201T173742Z-1-001/English/` locally or `/content/drive/MyDrive/FactChecker/data/English/` in Google Drive (pass `--data-dir` / `--drive-root` to override paths, e.g. `/content/drive/MyDrive/English`).
 2. **Install dependencies:**
    ```bash
    pip install -r requirements.txt
    ```
-3. **Run notebooks `01` through `08` in order** (or run the equivalent CLI scripts):
+3. **Run notebooks `01` through `08` in order** (or run the equivalent CLI scripts; pass `--force-retrain` in Phase 6 if refreshing `EXP-09` after the NLI ordering fix):
    ```bash
    python scripts/inspect_pipeline.py --config configs/default.json
    python scripts/run_phase3_baseline.py --config configs/default.json
    python scripts/run_phase4_retrieval.py --config configs/default.json --stage all
    python scripts/run_phase5_reasoning.py --config configs/default.json --stage all
-   python scripts/run_phase6_optimization.py --config configs/default.json
-   python scripts/run_phase7_final_predict.py --config configs/default.json --run-final-scorer
+   python scripts/run_phase6_optimization.py --config configs/default.json --force-retrain
+   python scripts/run_phase7_final_predict.py --config configs/default.json
    ```
-4. **Run unit tests, anti-leakage audit & post-hoc research diagnostics (Recall@5/10/20, ensemble sweep, taxonomy breakdown, significance, error analysis):**
+4. **Run unit tests, anti-leakage audit & post-hoc validation diagnostics (Recall@5/10/20, ensemble sweep, taxonomy breakdown, significance, error analysis) before test scoring:**
    ```bash
    python -m unittest discover -s tests -v
    python scripts/run_diagnostics.py --config configs/default.json --run-clean-exp05b --run-multiseed
    ```
-5. **Verify final test score standalone:**
+5. **Score the frozen test predictions ONCE:**
    ```bash
    python evaluate_t3.py --gold <path_to>/english_test_gold_labels.json --pred predictions/test_predictions.csv
    ```

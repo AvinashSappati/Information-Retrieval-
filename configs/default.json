@@ -40,15 +40,13 @@
   },
   "models": {
     "cross_encoder": "cross-encoder/ms-marco-MiniLM-L-6-v2",
-    "nli": "MoritzLaurer/DeBERTa-v3-base-mnli-fever-anli",
-    "spacy": "en_core_web_sm"
+    "nli": "MoritzLaurer/DeBERTa-v3-base-mnli-fever-anli"
   },
   "runtime": {
     "fp16": true,
     "rerank_batch_size": 64,
     "nli_batch_size": 32,
-    "max_seq_length": 384,
-    "num_workers": 2
+    "max_seq_length": 384
   },
   "labels": ["True", "False", "Conflicting"]
 }

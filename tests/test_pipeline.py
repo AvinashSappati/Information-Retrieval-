@@ -108,11 +108,13 @@ class TestFactCheckerPipeline(unittest.TestCase):
         self.assertEqual(d1["top1_entail"], 0.95)
 
     def test_deberta_formatting_and_fallback(self) -> None:
-        _, ev = format_claim_evidence_input("claim", [{"text": "first"}, {"text": "second"}], top_k=5)
-        self.assertIn("[1] first", ev)
-        self.assertIn("[2] second", ev)
-        _, empty_ev = format_claim_evidence_input("claim", [], top_k=5)
-        self.assertEqual(empty_ev, "No retrieved evidence available.")
+        premise, hypothesis = format_claim_evidence_input("claim", [{"text": "first"}, {"text": "second"}], top_k=5)
+        self.assertEqual(hypothesis, "claim")
+        self.assertIn("[1] first", premise)
+        self.assertIn("[2] second", premise)
+        empty_premise, empty_hyp = format_claim_evidence_input("claim", [], top_k=5)
+        self.assertEqual(empty_premise, "No retrieved evidence available.")
+        self.assertEqual(empty_hyp, "claim")
 
     def test_metrics_significance_and_prediction_csv(self) -> None:
         m = compute_classification_metrics(["True", "False", "Half True/False"], ["True", "False", "Conflicting"])

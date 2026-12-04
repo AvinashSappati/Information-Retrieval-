@@ -5,9 +5,9 @@ from __future__ import annotations
 import math
 import time
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Dict, List, Sequence, Tuple
 
-from src.classification.models import predict_with_saved_pipeline, tune_macro_f1_multipliers
+from src.classification.models import tune_macro_f1_multipliers
 from src.evaluation.metrics import compute_classification_metrics
 from src.preprocessing.data_loader import VALID_LABELS
 from src.utils.config import get_artifact_dir
@@ -26,15 +26,15 @@ def format_claim_evidence_input(
     top_k: int = 5,
     max_chars_per_doc: int = 420,
 ) -> Tuple[str, str]:
-    """Format (claim, numbered top-k evidence) pair for cross-encoder sequence classification."""
+    """Format (premise=evidence, hypothesis=claim) pair matching NLI pretraining."""
     top_hits = list(hits[:top_k])
     if not top_hits:
-        return claim, "No retrieved evidence available."
+        return "No retrieved evidence available.", claim
     parts = []
     for idx, h in enumerate(top_hits, start=1):
         txt = " ".join(str(h.get("text", "")).split())[:max_chars_per_doc]
         parts.append(f"[{idx}] {txt}")
-    return claim, " ".join(parts)
+    return " ".join(parts), claim
 
 
 def _load_deberta_for_training(model_name: str):
@@ -206,6 +206,7 @@ def train_or_load_deberta_verifier(
     y_val_str = [c["label"] for c in val_claims]
     best_f1 = -1.0
     best_val_probs: List[List[float]] = []
+    infer_sec = 0.0
 
     print(
         f"[EXP-09 DeBERTa] Training {model_name} on {len(ds_train)} claims | "

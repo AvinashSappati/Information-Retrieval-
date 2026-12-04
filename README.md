@@ -63,7 +63,7 @@ NUMERICAL & TEMPORAL    NLI VERIFICATION        FINE-TUNED DEBERTA-V3
                  +-----------------+-----------------+
                                    |
                                    v
-         CALIBRATED ENSEMBLE (0.5 * DeBERTa + 0.5 * XGBoost, mult=[0.9, 1.0, 1.0])
+         CALIBRATED ENSEMBLE (0.5 * DeBERTa + 0.5 * XGBoost, mult=[1.2, 1.25, 1.0])
                                    |
                                    v
          TRUE / FALSE / CONFLICTING (with EXP-01 claim-only fallback if no hits)
